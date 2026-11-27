@@ -26,7 +26,6 @@ in
       # pinentry-all defaults to GTK2, which our Catppuccin theme does not cover.
       package = pinentry;
     };
-    enableSshSupport = true;
     enableExtraSocket = true;
   };
 }

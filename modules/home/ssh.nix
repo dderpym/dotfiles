@@ -9,9 +9,11 @@
         ForwardAgent = false;
         HashKnownHosts = true;
         StrictHostKeyChecking = "ask";
-        # Use the managed GPG socket even when a desktop sets SSH_AUTH_SOCK.
-        IdentityAgent = lib.replaceStrings [ "%t" ] [ "\${XDG_RUNTIME_DIR}" ]
-          config.systemd.user.sockets.gpg-agent-ssh.Socket.ListenStream;
+        # Plain ssh-agent instead of gpg-agent: gpg-agent persists every
+        # ssh-add'ed key to ~/.gnupg forever; ssh-agent keeps them in memory.
+        # Pin the socket even when a desktop sets SSH_AUTH_SOCK.
+        IdentityAgent = "\${XDG_RUNTIME_DIR}/${config.services.ssh-agent.socket}";
+        AddKeysToAgent = "yes";
       };
       "austin-1" = {
         HostName = "34.173.193.187";
@@ -38,6 +40,8 @@
       };
     };
   };
+
+  services.ssh-agent.enable = true;
 
   home.activation.sshDirectory = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     run ${pkgs.coreutils}/bin/install -d -m700 ${lib.escapeShellArg "${config.home.homeDirectory}/.ssh"}

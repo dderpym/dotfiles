@@ -3,6 +3,7 @@
 {
   imports = [
     ./hardware-configuration.nix
+    ./rgb.nix
 
     ../../modules/system/machine.nix
     ../../modules/system/hardware.nix
@@ -13,6 +14,7 @@
     ../../modules/system/apps.nix
     ../../modules/system/virtualisation.nix
     ../../modules/system/server.nix
+    ../../modules/system/auto-suspend.nix
     ../../modules/home/default.nix
   ];
 
@@ -43,8 +45,14 @@
   # GPU in containers: `docker run --device nvidia.com/gpu=all ...` (CDI).
   hardware.nvidia-container-toolkit.enable = true;
 
-  # Wake the box from suspend/off with a magic packet from the LAN.
+  # Asleep unless used; stoler-server (LAN gateway) wakes it with a magic
+  # packet on demand — see hosts/stoler-server/wake-stolerful. Add service
+  # ports (e.g. ComfyUI) to autoSuspend.ports as they appear.
   networking.interfaces.enp35s0.wakeOnLan.enable = true;
+  services.autoSuspend = {
+    enable = true;
+    idleMinutes = 15;
+  };
 
   machine.keyboardEvent = "/dev/input/by-id/usb-Logitech_Mechanical_keyboard_Logitech_Mechanical_keyboard_KG511U00000A-event-kbd";
 

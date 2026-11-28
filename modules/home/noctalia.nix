@@ -272,7 +272,8 @@ let
           timeout = 600;
         };
         "lock-and-suspend" = {
-          enabled = true;
+          # off on the rig: a suspended server drops SSH
+          enabled = osConfig.machine.idleSuspend;
           timeout = 1800;
         };
       };

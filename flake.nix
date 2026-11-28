@@ -1,5 +1,5 @@
 {
-  description = "stoletop - a modular nixos flake config";
+  description = "my nix configs yo";
 
   nixConfig = {
     extra-substituters = [
@@ -9,8 +9,7 @@
     extra-trusted-public-keys = [
       "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
       "catppuccin.cachix.org-1:noG/4HkbhJb+lUAdKrph6LaozJvAeEEZj4N732IysmU="
-    ];
-  };
+    ]; };
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
@@ -33,6 +32,7 @@
     };
 
     # Framework 13 Pro (Panther Lake) profile: fwupd, fingerprint, TRIM, sensors.
+    # Imported by hosts/stoletop.
     nixos-hardware = {
       url = "github:NixOS/nixos-hardware";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -98,33 +98,40 @@
     };
   };
 
-  outputs = { nixpkgs, home-manager, lanzaboote, ... }@inputs:
+  outputs = { nixpkgs, home-manager, ... }@inputs:
     let
       system = "x86_64-linux";
       # packages that only exist on unstable (noctalia); see input comment above
       unstable = inputs.nixpkgs-unstable.legacyPackages.${system};
+
+      # Hosts pick their own modules (hosts/<name>/default.nix); this only adds
+      # the home-manager plumbing every host needs.
+      mkHost = name: modules: nixpkgs.lib.nixosSystem {
+        inherit system;
+        specialArgs = { inherit inputs unstable; };
+        modules = [
+          home-manager.nixosModules.home-manager
+          {
+            home-manager.useGlobalPkgs = true;
+            home-manager.useUserPackages = true;
+            # let home-manager modules (noctalia.nix) see flake inputs
+            home-manager.extraSpecialArgs = { inherit inputs unstable; };
+            # server.nix's autoUpgrade pulls this same output from GitHub
+            system.autoUpgrade.flake = "github:dderpym/dotfiles#${name}";
+          }
+        ] ++ modules;
+      };
     in
     {
       nixosConfigurations = {
-        stoletop = nixpkgs.lib.nixosSystem {
-          inherit system;
-          specialArgs = { inherit inputs unstable; };
-          modules = [
-            ./configuration.nix
+        # Framework 13 Pro laptop
+        stoletop = mkHost "stoletop" [ ./hosts/stoletop ];
 
-            lanzaboote.nixosModules.lanzaboote
-
-            inputs.nixos-hardware.nixosModules.framework-intel-core-ultra-series3
-
-            home-manager.nixosModules.home-manager
-            {
-              home-manager.useGlobalPkgs = true;
-              home-manager.useUserPackages = true;
-              # let home-manager modules (noctalia.nix) see flake inputs
-              home-manager.extraSpecialArgs = { inherit inputs unstable; };
-            }
-          ];
-        };
+        stolecapitated = mkHost "stolecapitated" [ ./hosts/stolerful ];
+        stolerful = mkHost "stolerful" [
+          ./hosts/stolerful
+          ./hosts/stolerful/desktop.nix
+        ];
       };
     };
 }

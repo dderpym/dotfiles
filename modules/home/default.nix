@@ -9,10 +9,10 @@
     extraGroups = [ "wheel" "networkmanager" "docker" "input" "libvirtd" "gamemode" ];
   };
 
+  # CLI environment only; desktop.nix (and hosts) add their HM modules.
   home-manager.users.stoler = { inputs, ... }: {
     imports = [
       inputs.catppuccin.homeModules.catppuccin
-      inputs.niri-flake.homeModules.config
       inputs.flyline-hm.homeManagerModules.flyline
       ./catppuccin.nix
       ./packages.nix
@@ -23,12 +23,6 @@
       ./shell.nix
       ./starship.nix
       ./tmux.nix
-      ./kitty.nix
-      ./niri.nix
-      ./noctalia.nix
-      ./autobright.nix
-      ./mimeapps.nix
-      ./nemo.nix
       ./pi.nix
       ./claude.nix
     ];

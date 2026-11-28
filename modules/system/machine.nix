@@ -10,18 +10,16 @@
     };
     keyboardEvent = lib.mkOption {
       type = lib.types.str;
-      default = "/dev/input/by-path/platform-i8042-serio-0-event-kbd";
-      description = "Built-in keyboard evdev node.";
+      description = "Keyboard evdev node (noctalia bongocat).";
     };
     backlight = lib.mkOption {
       type = lib.types.str;
-      default = "intel_backlight";
-      description = "Backlight name under /sys/class/backlight.";
+      description = "Backlight name under /sys/class/backlight (autobright).";
     };
-    externalUsbControllers = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ "0000:00:14.0" "0000:00:0d.0" ];
-      description = "PCI addresses of xHCI controllers that must not wake from sleep.";
+    idleSuspend = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Let the desktop shell suspend the machine when idle. Off on servers.";
     };
   };
 

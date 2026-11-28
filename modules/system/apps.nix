@@ -1,14 +1,8 @@
-{ inputs, pkgs, ... }:
+{ config, inputs, lib, pkgs, ... }:
 
 {
   imports = [
     inputs.nix-index-database.nixosModules.default
-  ];
-
-  fonts.packages = with pkgs; [
-    nerd-fonts.jetbrains-mono
-    nerd-fonts.fira-code
-    nerd-fonts.droid-sans-mono
   ];
 
   virtualisation.docker = {
@@ -290,34 +284,27 @@
       libev
       libuv
       libconfig
-
-      # ── Steam FHS runtime (supplement, not replacement) ────────────────
-      # Symlinks steam-run's whole /usr/lib64 into the nix-ld env. Measured
-      # overlap with the curated list above: 326 shared / 160 curated-only /
-      # 411 steam-only — so this ADDS libs (abseil split libs, game
-      # middleware, dlopen-able codecs) without replacing anything.
-      #   - Appended LAST on purpose: buildEnv keeps the first hit on name
-      #     collisions (ignoreCollisions), so the curated versions above win;
-      #     both come from the same nixpkgs rev anyway, so no version skew.
-      #   - ~0 disk cost: the fhsenv rootfs is 12.6 MB of symlinks and every
-      #     real library behind it is already in the system closure because
-      #     programs.steam.enable pulls in steam-run's fhsenv.
-      #   - Requires allowUnfree (already set in configuration.nix).
-      # Recipe: https://wiki.nixos.org/wiki/Nix-ld + nixpkgs issue #354513
-      (pkgs.runCommand "steamrun-lib" {} ''
-        mkdir $out
-        ln -s ${pkgs.steam-run.fhsenv}/usr/lib64 $out/lib
-      '')
-    ];
-  };
-
-  programs.firefox.enable = true;
-  programs.chromium.enable = true;
-  programs.gamemode.enable = true;
-  programs.steam = {
-    enable = true;
-    remotePlay.openFirewall = true;
-    dedicatedServer.openFirewall = true;
+    ]
+    # ── Steam FHS runtime (supplement, not replacement) ──────────────────
+    # Symlinks steam-run's whole /usr/lib64 into the nix-ld env. Measured
+    # overlap with the curated list above: 326 shared / 160 curated-only /
+    # 411 steam-only — so this ADDS libs (abseil split libs, game
+    # middleware, dlopen-able codecs) without replacing anything.
+    #   - Appended LAST on purpose: buildEnv keeps the first hit on name
+    #     collisions (ignoreCollisions), so the curated versions above win;
+    #     both come from the same nixpkgs rev anyway, so no version skew.
+    #   - Only when Steam is on (desktop.nix): the ~0 disk cost below relies
+    #     on steam-run already being in the closure, which headless hosts
+    #     don't have.
+    #   - ~0 disk cost: the fhsenv rootfs is 12.6 MB of symlinks and every
+    #     real library behind it is already in the system closure because
+    #     programs.steam.enable pulls in steam-run's fhsenv.
+    #   - Requires allowUnfree (already set in modules/system/nix.nix).
+    # Recipe: https://wiki.nixos.org/wiki/Nix-ld + nixpkgs issue #354513
+    ++ lib.optional config.programs.steam.enable (pkgs.runCommand "steamrun-lib" {} ''
+      mkdir $out
+      ln -s ${pkgs.steam-run.fhsenv}/usr/lib64 $out/lib
+    '');
   };
 
   environment.systemPackages = with pkgs; [
@@ -325,13 +312,9 @@
     usbutils
     lm_sensors
     efibootmgr
-    # Secure Boot key management + verification (sbctl status / verify / enroll-keys)
-    sbctl
     git
     curl
     wget
-    # pactl — volume/mute keys (client for the system-managed pipewire-pulse)
-    pulseaudio
   ];
 
   # On by default in NixOS; neovim is the editor (see modules/home/neovim.nix).

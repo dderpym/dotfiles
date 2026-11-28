@@ -1,6 +1,8 @@
 { ... }:
 
 {
+  nixpkgs.config.allowUnfree = true;
+
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   # Persist cache trust for daemon builds, without relying on flake-config acceptance.

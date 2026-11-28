@@ -46,9 +46,16 @@
   hardware.nvidia-container-toolkit.enable = true;
 
   # Asleep unless used; stoler-server (LAN gateway) wakes it with a magic
-  # packet on demand — see hosts/stoler-server/wake-stolerful. Add service
+  # packet on demand (~/.local/bin/wake-stolerful there). Add service
   # ports (e.g. ComfyUI) to autoSuspend.ports as they appear.
   networking.interfaces.enp35s0.wakeOnLan.enable = true;
+  # The chipset's USB 3.1 xHCI (behind GPP bridge 00:01.3, shared with the
+  # NIC) fires PME the instant S3 starts: "Wakeup pending. Abort CPU freeze",
+  # IRQ 27. Nothing is plugged into it (the keyboard is on the CPU's xHCI,
+  # 27:00.3), so it must not wake; the NIC behind the same bridge still does.
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="pci", KERNEL=="0000:03:00.0", ATTR{power/wakeup}="disabled"
+  '';
   services.autoSuspend = {
     enable = true;
     idleMinutes = 15;

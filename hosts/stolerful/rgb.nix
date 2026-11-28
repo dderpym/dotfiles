@@ -18,15 +18,25 @@
     path = [ config.services.hardware.openrgb.package ];
     serviceConfig.Type = "oneshot";
     script = ''
-      # the server needs a few seconds to scan the i2c/Super-I/O buses
-      for _ in $(seq 30); do
-        [[ -n $(openrgb --list-devices 2>/dev/null | grep -E '^[0-9]+:') ]] && break
+      count() { openrgb --list-devices 2>/dev/null | grep -cE '^[0-9]+:' || true; }
+      # The server finds devices one bus at a time (GPU i2c first, Super-I/O
+      # later); wait until the count holds for 3 s.
+      last=-1 stable=0
+      for _ in $(seq 40); do
+        n=$(count)
+        if (( n > 0 && n == last )); then (( ++stable >= 3 )) && break; else stable=0; fi
+        last=$n
         sleep 1
       done
-      openrgb --list-devices 2>/dev/null | grep -E '^[0-9]+:' || echo "no RGB devices detected"
-      # black everywhere, then "off" where a device has that mode
-      openrgb --mode static --color 000000 || true
-      openrgb --mode off || true
+      openrgb --list-devices 2>/dev/null | grep -E '^[0-9]+:' || { echo "no RGB devices detected"; exit 0; }
+      # Per device: "Off" mode where it exists (ASUS GPU), else black in
+      # Direct (MSI Super-I/O only has Direct) or Static.
+      for (( i = 0; i < last; i++ )); do
+        openrgb --device "$i" --mode off 2>/dev/null \
+          || openrgb --device "$i" --mode direct --color 000000 2>/dev/null \
+          || openrgb --device "$i" --mode static --color 000000 \
+          || echo "device $i: could not turn off"
+      done
     '';
   };
 }

@@ -32,8 +32,6 @@
       "ostrichwax" = {
         User = "ubuntu";
       };
-      # AI rig, asleep when idle. Goes through stoler-server (LAN), which
-      # wakes it first (hosts/stoler-server/wake-stolerful).
       "stolerful" = {
         HostName = "192.168.1.12";
         ProxyCommand = "ssh stoler-server '~/.local/bin/wake-stolerful && exec nc %h %p'";

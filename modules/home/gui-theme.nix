@@ -58,4 +58,25 @@ in
 
   # Themed Qt pinentry; headless hosts keep gpg.nix's curses default.
   services.gpg-agent.pinentry.package = pinentry;
+
+  # ssh (incl. git under lazygit, which has no tty) prompts via the themed
+  # pinentry; AddKeysToAgent then keeps the key unlocked for the session.
+  # environment.d only reaches the graphical session, not ssh logins here.
+  systemd.user.sessionVariables = {
+    SSH_ASKPASS_REQUIRE = "prefer";
+    # ssh-askpass protocol -> pinentry's Assuan protocol. Host-key questions
+    # become a confirm dialog; pinentry percent-escapes only %, CR, LF in
+    # D lines (%25 decoded last).
+    SSH_ASKPASS = "${pkgs.writeShellScript "pinentry-askpass" ''
+      pin=${pinentry}/bin/pinentry-qt
+      desc=''${1//%/%25}; desc=''${desc//$'\n'/%0A}
+      case "$1" in
+        *"(yes/no"*)
+          printf 'SETTITLE SSH\nSETDESC %s\nCONFIRM\nBYE\n' "$desc" | $pin | ${pkgs.gnugrep}/bin/grep -q '^ERR' && echo no || echo yes ;;
+        *)
+          printf 'SETTITLE SSH\nSETDESC %s\nSETPROMPT Passphrase:\nGETPIN\nBYE\n' "$desc" \
+            | $pin | ${pkgs.gnused}/bin/sed -n 's/^D //; T; s/%0D/\r/g; s/%0A/\n/g; s/%25/%/g; p' ;;
+      esac
+    ''}";
+  };
 }

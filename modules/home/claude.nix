@@ -30,7 +30,7 @@ let
   settingsJson = pkgs.writeText "claude-settings.json" (builtins.toJSON {
     "$schema" = "https://json.schemastore.org/claude-code-settings.json";
 
-    model = "claude-sonnet-5-5";
+    model = "claude-opus-5-5";
 
     # --- context trimming -------------------------------------------------
     includeGitInstructions = false;   # drop built-in commit/PR workflow prompt

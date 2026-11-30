@@ -106,7 +106,7 @@
 
       # Hosts pick their own modules (hosts/<name>/default.nix); this only adds
       # the home-manager plumbing every host needs.
-      mkHost = name: modules: nixpkgs.lib.nixosSystem {
+      mkHost = modules: nixpkgs.lib.nixosSystem {
         inherit system;
         specialArgs = { inherit inputs unstable; };
         modules = [
@@ -116,8 +116,6 @@
             home-manager.useUserPackages = true;
             # let home-manager modules (noctalia.nix) see flake inputs
             home-manager.extraSpecialArgs = { inherit inputs unstable; };
-            # server.nix's autoUpgrade pulls this same output from GitHub
-            system.autoUpgrade.flake = "github:dderpym/dotfiles#${name}";
           }
         ] ++ modules;
       };
@@ -125,10 +123,10 @@
     {
       nixosConfigurations = {
         # Framework 13 Pro laptop
-        stoletop = mkHost "stoletop" [ ./hosts/stoletop ];
+        stoletop = mkHost [ ./hosts/stoletop ];
 
-        stolecapitated = mkHost "stolecapitated" [ ./hosts/stolerful ];
-        stolerful = mkHost "stolerful" [
+        stolecapitated = mkHost [ ./hosts/stolerful ];
+        stolerful = mkHost [
           ./hosts/stolerful
           ./hosts/stolerful/desktop.nix
         ];

@@ -1,9 +1,7 @@
 { config, pkgs, ... }:
 
-# Lights off: MSI B350 Tomahawk (Super-I/O "MSI-RGB") + ASUS RTX 3070 Ti
-# (Aura over the NVIDIA i2c bus). The OpenRGB server owns the devices; the
-# oneshot below tells it "off" at boot and again after every resume, since
-# some controllers come back from S3 in their default rainbow.
+# GPU + board RGB header off at boot and after resume. The board's red
+# accent LEDs aren't software-controllable.
 {
   services.hardware.openrgb = {
     enable = true;
@@ -12,15 +10,15 @@
 
   systemd.services.rgb-off = {
     description = "Turn all RGB lighting off";
-    after = [ "openrgb.service" "post-resume.target" ];
+    # suspend.target is reached after resume (26.05 dropped post-resume.target).
+    after = [ "openrgb.service" "suspend.target" ];
     requires = [ "openrgb.service" ];
-    wantedBy = [ "multi-user.target" "post-resume.target" ];
+    wantedBy = [ "multi-user.target" "suspend.target" ];
     path = [ config.services.hardware.openrgb.package ];
     serviceConfig.Type = "oneshot";
     script = ''
       count() { openrgb --list-devices 2>/dev/null | grep -cE '^[0-9]+:' || true; }
-      # The server finds devices one bus at a time (GPU i2c first, Super-I/O
-      # later); wait until the count holds for 3 s.
+      # Devices appear one bus at a time; wait for the count to settle.
       last=-1 stable=0
       for _ in $(seq 40); do
         n=$(count)
@@ -29,8 +27,7 @@
         sleep 1
       done
       openrgb --list-devices 2>/dev/null | grep -E '^[0-9]+:' || { echo "no RGB devices detected"; exit 0; }
-      # Per device: "Off" mode where it exists (ASUS GPU), else black in
-      # Direct (MSI Super-I/O only has Direct) or Static.
+      # The MSI controller has no Off mode, only Direct.
       for (( i = 0; i < last; i++ )); do
         openrgb --device "$i" --mode off 2>/dev/null \
           || openrgb --device "$i" --mode direct --color 000000 2>/dev/null \

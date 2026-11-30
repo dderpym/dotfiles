@@ -1,13 +1,16 @@
 { config, lib, pkgs, ... }:
 
-# Suspend after a stretch of idleness; something else (Wake-on-LAN from a
-# gateway) wakes the machine. Busy = any of: established TCP connection on
-# `ports`, a CUDA process, load above `maxLoad`, a running desktop, an
-# in-progress nixos-upgrade. Sleep inhibitors are honoured, so
-# `systemd-inhibit --what=sleep <long job>` keeps it awake.
+# GPU utilisation rather than "a CUDA process exists": idle servers hold a
+# CUDA context. `systemd-inhibit --what=sleep <job>` also keeps it awake.
 let
   cfg = config.services.autoSuspend;
-  ports = lib.concatMapStringsSep " or " (p: "sport = :${toString p}") cfg.ports;
+  ports = lib.concatStringsSep " or " (
+    map (p: "sport = :${toString p}") cfg.ports
+    ++ map (r: "( sport >= :${toString r.from} and sport <= :${toString r.to} )") cfg.portRanges
+  );
+  portDesc = lib.concatStringsSep "," (
+    map toString cfg.ports ++ map (r: "${toString r.from}-${toString r.to}") cfg.portRanges
+  );
 in
 {
   options.services.autoSuspend = {
@@ -22,6 +25,20 @@ in
       default = [ 22 ];
       description = "Local TCP ports whose established connections count as activity.";
     };
+    portRanges = lib.mkOption {
+      type = lib.types.listOf (lib.types.submodule {
+        options.from = lib.mkOption { type = lib.types.port; };
+        options.to = lib.mkOption { type = lib.types.port; };
+      });
+      default = [ ];
+      example = [ { from = 3000; to = 3999; } ];
+      description = "Like `ports`, as inclusive ranges (same shape as networking.firewall.allowedTCPPortRanges).";
+    };
+    gpuBusyPercent = lib.mkOption {
+      type = lib.types.ints.between 0 100;
+      default = 10;
+      description = "Peak NVIDIA GPU utilisation (sampled over ~5 s) above which the machine counts as busy.";
+    };
     maxLoad = lib.mkOption {
       type = lib.types.str;
       default = "1.5";
@@ -32,7 +49,6 @@ in
   config = lib.mkIf cfg.enable {
     systemd.services.auto-suspend = {
       description = "Suspend when idle";
-      # nvidia-smi lives in the system profile when the NVIDIA driver is on.
       path = with pkgs; [ iproute2 systemd coreutils gawk "/run/current-system/sw" ];
       serviceConfig = {
         Type = "oneshot";
@@ -43,13 +59,18 @@ in
         stamp=/run/auto-suspend/idle-since
         busy() { [[ -e $stamp ]] && echo "busy: $1"; rm -f "$stamp"; exit 0; }
 
-        [[ -n $(ss -Htn state established '( ${ports} )') ]] && busy "connection on ${toString cfg.ports}"
+        [[ -n $(ss -Htn state established '( ${ports} )') ]] && busy "connection on ${portDesc}"
         if command -v nvidia-smi >/dev/null; then
-          [[ -n $(nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null) ]] && busy "CUDA process"
+          peak=0
+          for _ in 1 2 3 4 5; do
+            u=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | sort -n | tail -1)
+            (( ''${u:-0} > peak )) && peak=''${u:-0}
+            sleep 1
+          done
+          (( peak > ${toString cfg.gpuBusyPercent} )) && busy "GPU at ''${peak}%"
         fi
         awk -v max=${cfg.maxLoad} '{ exit !($1 > max) }' /proc/loadavg && busy "load $(cut -d' ' -f1 /proc/loadavg)"
         systemctl -q is-active display-manager.service && busy "desktop running"
-        systemctl -q is-active nixos-upgrade.service && busy "nixos-upgrade running"
 
         now=$(date +%s)
         [[ -e $stamp ]] || { echo "idle; suspending in ${toString cfg.idleMinutes}m unless busy"; echo "$now" > "$stamp"; }

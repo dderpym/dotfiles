@@ -23,14 +23,4 @@
 
   # A suspended server drops SSH; noctalia must not idle-suspend it.
   machine.idleSuspend = false;
-
-  # Track the repo without manual deploys: pull whatever is pushed to
-  # GitHub (committed flake.lock, no input bumps). The output name is set per
-  # host in flake.nix. No auto-reboot: kernel/driver bumps wait for one.
-  system.autoUpgrade = {
-    enable = true;
-    dates = "04:00";
-    randomizedDelaySec = "30min";
-    flags = [ "-L" ];
-  };
 }

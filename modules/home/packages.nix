@@ -13,5 +13,7 @@
     python3
     unzip
     gnutar
+
+    xxd
   ];
 }
